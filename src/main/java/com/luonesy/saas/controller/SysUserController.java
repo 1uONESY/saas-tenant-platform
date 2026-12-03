@@ -1,6 +1,7 @@
 package com.luonesy.saas.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.luonesy.saas.cache.TenantCacheService;
 import com.luonesy.saas.entity.SysDept;
 import com.luonesy.saas.entity.SysUser;
 import com.luonesy.saas.mapper.SysDeptMapper;
@@ -10,6 +11,7 @@ import com.luonesy.saas.security.RequirePerm;
 import com.luonesy.saas.service.SysUserService;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -21,10 +23,13 @@ public class SysUserController {
 
     private final SysUserService userService;
     private final SysDeptMapper deptMapper;
+    private final TenantCacheService cacheService;
 
-    public SysUserController(SysUserService userService, SysDeptMapper deptMapper) {
+    public SysUserController(SysUserService userService, SysDeptMapper deptMapper,
+                             TenantCacheService cacheService) {
         this.userService = userService;
         this.deptMapper = deptMapper;
+        this.cacheService = cacheService;
     }
 
     /**
@@ -59,7 +64,8 @@ public class SysUserController {
     @GetMapping("/{id}")
     @RequirePerm("user:list")
     public SysUser getById(@PathVariable Long id) {
-        return userService.getById(id);
+        return cacheService.getOrLoad("user", id, SysUser.class,
+                () -> userService.getById(id), Duration.ofMinutes(10));
     }
 
     @PostMapping
@@ -71,13 +77,17 @@ public class SysUserController {
     @PutMapping
     @RequirePerm("user:add")
     public boolean update(@RequestBody SysUser user) {
-        return userService.updateById(user);
+        boolean ok = userService.updateById(user);
+        cacheService.evict("user", user.getId());
+        return ok;
     }
 
     @DeleteMapping("/{id}")
     @RequirePerm("user:delete")
     public boolean delete(@PathVariable Long id) {
-        return userService.removeById(id);
+        boolean ok = userService.removeById(id);
+        cacheService.evict("user", id);
+        return ok;
     }
 
     /** 广度优先收集本部门及所有下级部门 */
