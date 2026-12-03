@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SaaS 多租户隔离平台 · 调试台</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #f5f6f8; color: #1f2328;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 1px solid #e3e5e8; border-radius: 10px; padding: 16px; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  .sub { color: #6b7280; font-size: 12px; margin-bottom: 16px; }
+  label { display: block; font-size: 12px; color: #57606a; margin: 12px 0 4px; }
+  input, select {
+    width: 100%; padding: 8px 10px; font-size: 13px;
+    border: 1px solid #d0d7de; border-radius: 6px; background: #fff; outline: none;
+  }
+  input:focus, select:focus { border-color: #0969da; box-shadow: 0 0 0 3px rgba(9,105,218,.12); }
+  button {
+    font-size: 13px; padding: 8px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid #d0d7de; background: #f6f8fa; color: #1f2328;
+  }
+  button:hover { background: #eef1f4; }
+  button.primary { background: #1f883d; border-color: #1a7f37; color: #fff; }
+  button.primary:hover { background: #1a7f37; }
+  button.warn { color: #cf222e; border-color: #ffcecb; background: #fff5f5; }
+  button.warn:hover { background: #ffeceb; }
+  .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .row button { flex: 1; min-width: 90px; }
+  .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .quick button { font-size: 12px; padding: 6px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px;
+    background: #ddf4ff; color: #0969da; margin-left: 6px;
+  }
+  .badge.ok { background: #dafbe1; color: #1a7f37; }
+  .badge.err { background: #ffebe9; color: #cf222e; }
+  #who { font-size: 12px; color: #57606a; line-height: 1.9; }
+  #who b { color: #1f2328; }
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .toolbar h2 { font-size: 14px; margin: 0; flex: 1; }
+  pre {
+    margin: 0; padding: 14px; background: #0d1117; color: #c9d1d9;
+    border-radius: 8px; font-size: 12px; line-height: 1.6;
+    overflow: auto; max-height: 62vh; font-family: Consolas, "Courier New", monospace;
+  }
+  .tok { word-break: break-all; font-family: Consolas, monospace; font-size: 11px; color: #57606a; }
+  hr { border: 0; border-top: 1px solid #eaeef2; margin: 14px 0; }
+  .hint { font-size: 11px; color: #8b949e; margin-top: 6px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 左侧：登录与操作 -->
+  <div>
+    <div class="card">
+      <h1>多租户隔离平台</h1>
+      <div class="sub">租户隔离 + 数据权限 调试台</div>
+
+      <label>租户编码</label>
+      <select id="tenant">
+        <option value="tenant_a">tenant_a（租户A）</option>
+        <option value="tenant_b">tenant_b（租户B）</option>
+      </select>
+
+      <label>用户名</label>
+      <input id="username" value="admin">
+
+      <label>密码</label>
+      <input id="password" value="123456" type="password">
+
+      <div class="row">
+        <button class="primary" onclick="login()">登录</button>
+      </div>
+
+      <div class="quick">
+        <button onclick="quick('tenant_a','admin')">admin · 超管</button>
+        <button onclick="quick('tenant_a','zhangsan')">zhangsan · 部门</button>
+        <button onclick="quick('tenant_a','lisi')">lisi · 员工</button>
+        <button onclick="quick('tenant_b','wangwu')">wangwu · 租户B</button>
+      </div>
+
+      <hr>
+      <div id="who">未登录</div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="toolbar"><h2>接口调用</h2></div>
+      <div class="row" style="margin-top:0">
+        <button onclick="call('/auth/me')">GET /auth/me</button>
+        <button onclick="call('/users')">GET /users</button>
+      </div>
+      <div class="row">
+        <button onclick="call('/users/1')">GET /users/1</button>
+        <button onclick="call('/users/1003')">GET /users/1003</button>
+      </div>
+      <div class="row">
+        <button onclick="addUser()">POST 新增用户</button>
+        <button class="warn" onclick="delUser()">DELETE 删除</button>
+      </div>
+      <div class="hint">
+        用不同账号登录后点 GET /users，观察返回条数与 tenantId 的变化。
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧：结果 -->
+  <div class="card">
+    <div class="toolbar">
+      <h2>响应</h2>
+      <span id="status"></span>
+      <button onclick="document.getElementById('out').textContent=''">清空</button>
+    </div>
+    <pre id="out">等待操作…</pre>
+  </div>
+
+</div>
+
+<script>
+let token = '';
+let me = null;
+
+const $ = id => document.getElementById(id);
+
+function setOut(text) { $('out').textContent = text; }
+
+function setStatus(ok, text) {
+  $('status').innerHTML = `<span class="badge ${ok ? 'ok' : 'err'}">${text}</span>`;
+}
+
+function quick(tenant, user) {
+  $('tenant').value = tenant;
+  $('username').value = user;
+  $('password').value = '123456';
+  login();
+}
+
+async function login() {
+  const body = {
+    tenantCode: $('tenant').value,
+    username: $('username').value.trim(),
+    password: $('password').value
+  };
+  setStatus(true, '请求中…');
+  try {
+    const res = await fetch('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setStatus(false, 'HTTP ' + res.status);
+      setOut(JSON.stringify(data, null, 2));
+      return;
+    }
+    token = data.token;
+    me = data;
+    setStatus(true, 'HTTP 200 登录成功');
+    setOut(JSON.stringify(data, null, 2));
+    renderWho();
+    await call('/auth/me');
+  } catch (e) {
+    setStatus(false, '请求失败');
+    setOut(String(e));
+  }
+}
+
+function renderWho() {
+  if (!token) { $('who').textContent = '未登录'; return; }
+  $('who').innerHTML = `
+    当前身份：<b>${me.username}</b>
+    <span class="badge">tenantId ${me.tenantId}</span>
+    <span class="badge">userId ${me.userId}</span>
+    <div class="tok">${token.slice(0, 48)}…</div>`;
+}
+
+async function call(path, options = {}) {
+  if (!token) {
+    setStatus(false, '请先登录');
+    return;
+  }
+  const start = performance.now();
+  try {
+    const res = await fetch(path, {
+      ...options,
+      headers: { ...(options.headers || {}), 'Authorization': 'Bearer ' + token }
+    });
+    const ms = Math.round(performance.now() - start);
+    const text = await res.text();
+    let pretty = text;
+    try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (e) {}
+    setStatus(res.ok, `HTTP ${res.status} · ${ms}ms`);
+    setOut(`${options.method || 'GET'} ${path}\n\n${pretty || '(空响应)'}`);
+  } catch (e) {
+    setStatus(false, '请求失败');
+    setOut(String(e));
+  }
+}
+
+function addUser() {
+  const name = prompt('新用户名（当前租户内唯一）', 'test_user');
+  if (!name) return;
+  call('/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: name, password: '123456', nickname: name, deptId: 1 })
+  });
+}
+
+function delUser() {
+  const id = prompt('要删除的用户 id（注意：超管可删，普通员工会 403）', '1001');
+  if (!id) return;
+  call('/users/' + id, { method: 'DELETE' });
+}
+
+// 打开页面自动登一次，省得手点
+window.addEventListener('load', login);
+</script>
+</body>
+</html>

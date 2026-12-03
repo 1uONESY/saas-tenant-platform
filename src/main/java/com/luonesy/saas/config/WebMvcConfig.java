@@ -19,15 +19,18 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // 静态资源不参与鉴权，否则测试页面自己打不开
+        String[] exclude = {"/auth/login", "/error", "/", "/index.html", "/favicon.ico"};
+
         // 顺序很重要：先解析身份和租户，再校验权限
         registry.addInterceptor(tenantInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns("/auth/login", "/error")
+                .excludePathPatterns(exclude)
                 .order(1);
 
         registry.addInterceptor(permissionInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns("/auth/login", "/error")
+                .excludePathPatterns(exclude)
                 .order(2);
     }
 }
