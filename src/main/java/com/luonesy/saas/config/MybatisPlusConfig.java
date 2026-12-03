@@ -9,8 +9,18 @@ import net.sf.jsqlparser.expression.LongValue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.Set;
+
 @Configuration
 public class MybatisPlusConfig {
+
+    /** 没有 tenant_id 列、不参与租户隔离的表 */
+    private static final Set<String> IGNORE_TABLES = Set.of(
+            "sys_tenant",
+            "sys_menu",
+            "sys_user_role",
+            "sys_role_menu"
+    );
 
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
@@ -31,8 +41,8 @@ public class MybatisPlusConfig {
 
             @Override
             public boolean ignoreTable(String tableName) {
-                // 租户表本身不隔离
-                return "sys_tenant".equalsIgnoreCase(tableName);
+                // 无 tenant_id 列的表必须排除，否则插件拼 tenant_id 直接 SQL 报错
+                return IGNORE_TABLES.contains(tableName.toLowerCase());
             }
         }));
         return interceptor;

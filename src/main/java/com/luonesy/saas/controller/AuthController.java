@@ -7,14 +7,19 @@ import com.luonesy.saas.entity.SysTenant;
 import com.luonesy.saas.entity.SysUser;
 import com.luonesy.saas.mapper.SysTenantMapper;
 import com.luonesy.saas.mapper.SysUserMapper;
+import com.luonesy.saas.security.LoginUser;
+import com.luonesy.saas.security.LoginUserHolder;
+import com.luonesy.saas.service.PermissionService;
 import com.luonesy.saas.tenant.TenantContext;
 import com.luonesy.saas.util.JwtUtil;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -24,11 +29,30 @@ public class AuthController {
     private final SysTenantMapper tenantMapper;
     private final SysUserMapper userMapper;
     private final JwtUtil jwtUtil;
+    private final PermissionService permissionService;
 
-    public AuthController(SysTenantMapper tenantMapper, SysUserMapper userMapper, JwtUtil jwtUtil) {
+    public AuthController(SysTenantMapper tenantMapper, SysUserMapper userMapper, JwtUtil jwtUtil,
+                          PermissionService permissionService) {
         this.tenantMapper = tenantMapper;
         this.userMapper = userMapper;
         this.jwtUtil = jwtUtil;
+        this.permissionService = permissionService;
+    }
+
+    /** 前端一次性拿到：我是谁、什么角色、能点哪些按钮、能看到哪些菜单 */
+    @GetMapping("/me")
+    public Map<String, Object> me() {
+        LoginUser current = LoginUserHolder.get();
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("userId", current.getUserId());
+        result.put("username", current.getUsername());
+        result.put("tenantId", current.getTenantId());
+        result.put("deptId", current.getDeptId());
+        result.put("dataScope", current.getDataScope());
+        result.put("roles", permissionService.roleNames(current.getUserId()));
+        result.put("perms", current.getPerms());
+        result.put("menus", permissionService.menuTree(current.getUserId()));
+        return result;
     }
 
     @PostMapping("/login")
