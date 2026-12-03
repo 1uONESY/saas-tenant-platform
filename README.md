@@ -72,7 +72,28 @@ mvn spring-boot:run
 
 默认端口 `8080`。
 
-### 5. 登录拿 token
+### 5. 启动前端（可选）
+
+Vue 3 + Element Plus，开发端口 `5173`，通过 Vite 代理转发 `/api` 到 `8080`。
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+打开 http://localhost:5173 。
+
+界面能力：
+
+- 动态菜单：左侧菜单完全来自 `/auth/me` 返回的菜单树，换账号会变
+- 按钮级权限：没有 `user:add` / `user:delete` 权限点，按钮不渲染
+- 数据隔离可视化：概览页直接显示当前身份能看到几条用户数据
+- 用户管理：新增 / 编辑 / 删除，走真实的接口与权限校验
+
+也可以直接访问 http://localhost:8080 使用内置的单文件调试台（`src/main/resources/static/index.html`），无需 Node 环境。
+
+### 6. 登录拿 token
 
 ```bash
 curl -X POST http://localhost:8080/auth/login \
@@ -237,35 +258,48 @@ SELECT * FROM sys_user WHERE tenant_id = 1 AND dept_id = 1
 ## 目录结构
 
 ```
-src/main/java/com/luonesy/saas/
-├── cache/
-│   └── TenantCacheService       # 租户感知缓存，key 强制加前缀
-├── config/
-│   ├── MybatisPlusConfig        # 多租户插件 + ignoreTable 清单
-│   └── WebMvcConfig             # 拦截器注册（顺序敏感）
-├── controller/
-│   ├── AuthController           # 登录、当前用户信息
-│   └── SysUserController        # 用户 CRUD + 数据权限过滤
-├── dto/
-│   ├── LoginRequest / LoginResponse
-│   └── MenuNode                 # 菜单树节点
-├── entity/                      # SysTenant / SysUser / SysDept / SysRole / SysMenu
-├── interceptor/
-│   ├── TenantInterceptor        # JWT -> TenantContext + LoginUserHolder
-│   └── PermissionInterceptor    # @RequirePerm 校验
-├── mapper/                      # 含两个手写 JOIN 查询
-├── security/
-│   ├── LoginUser / LoginUserHolder
-│   ├── RequirePerm              # 自定义权限注解
-│   ├── ApiException
-│   └── GlobalExceptionHandler   # 统一 401/403
-├── service/
-│   ├── PermissionService        # 角色/权限点/菜单树加载
-│   └── SysUserService(Impl)
-├── tenant/
-│   └── TenantContext            # ThreadLocal<Long> 租户上下文
-└── util/
-    └── JwtUtil
+saas-tenant-platform/
+├── sql/                         # 初始化脚本
+├── docs/                        # 方案对比笔记
+├── frontend/                    # Vue 3 + Element Plus 前端
+│   ├── src/api/request.js       # axios 封装，自动带 token、统一处理 401/403
+│   ├── src/store/auth.js        # token / 用户 / 权限点状态
+│   ├── src/router/              # 路由与登录守卫
+│   └── src/views/
+│       ├── Login.vue            # 登录（含 4 个快捷账号）
+│       ├── Layout.vue           # 动态菜单 + 顶栏
+│       ├── Dashboard.vue        # 身份、权限点、可见数据概览
+│       ├── UserList.vue         # 用户管理，按钮按权限渲染
+│       └── Placeholder.vue      # 未实现模块的菜单演示占位
+└── src/main/java/com/luonesy/saas/
+    ├── cache/
+    │   └── TenantCacheService       # 租户感知缓存，key 强制加前缀
+    ├── config/
+    │   ├── MybatisPlusConfig        # 多租户插件 + ignoreTable 清单
+    │   └── WebMvcConfig             # 拦截器注册（顺序敏感）
+    ├── controller/
+    │   ├── AuthController           # 登录、当前用户信息
+    │   └── SysUserController        # 用户 CRUD + 数据权限过滤
+    ├── dto/
+    │   ├── LoginRequest / LoginResponse
+    │   └── MenuNode                 # 菜单树节点
+    ├── entity/                      # SysTenant / SysUser / SysDept / SysRole / SysMenu
+    ├── interceptor/
+    │   ├── TenantInterceptor        # JWT -> TenantContext + LoginUserHolder
+    │   └── PermissionInterceptor    # @RequirePerm 校验
+    ├── mapper/                      # 含两个手写 JOIN 查询
+    ├── security/
+    │   ├── LoginUser / LoginUserHolder
+    │   ├── RequirePerm              # 自定义权限注解
+    │   ├── ApiException
+    │   └── GlobalExceptionHandler   # 统一 401/403
+    ├── service/
+    │   ├── PermissionService        # 角色/权限点/菜单树加载
+    │   └── SysUserService(Impl)
+    ├── tenant/
+    │   └── TenantContext            # ThreadLocal<Long> 租户上下文
+    └── util/
+        └── JwtUtil
 ```
 
 ---
